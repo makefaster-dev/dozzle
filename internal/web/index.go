@@ -164,6 +164,9 @@ func (h *handler) executeTemplate(w http.ResponseWriter, req *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// A short private freshness window lets repeat visits skip the document
+	// round trip entirely; the SPA fetches live data over the API regardless.
+	w.Header().Set("Cache-Control", "private, max-age=60")
 	err = tmpl.Execute(w, data)
 	if err != nil {
 		log.Fatal().Err(err).Msg("Could not execute index.html")
