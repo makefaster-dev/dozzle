@@ -11,12 +11,44 @@
       {{ marshal .Config }}
     </script>
     <link rel="icon" href="{{ .Base }}/favicon.png" type="image/png" sizes="192x192" />
+    <style>
+      /* Boot-shell styles: enough to paint the static shell before the full
+         stylesheet arrives. Colors mirror the default light/dark themes. */
+      :root {
+        color-scheme: light dark;
+      }
+      html {
+        background: oklch(0.97 0 0);
+        color: oklch(0.33 0 0);
+      }
+      @media (prefers-color-scheme: dark) {
+        html {
+          background: oklch(0.18 0 0);
+          color: oklch(0.8923 0 0);
+        }
+      }
+      body {
+        margin: 0;
+        font-family:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", "Noto Sans", Arial, sans-serif;
+      }
+      .boot-shell {
+        display: flex;
+        flex-direction: column;
+        gap: 1rem;
+        padding: 1rem;
+      }
+      .boot-shell h2 {
+        margin: 0 0 1rem;
+        font-size: 1.125rem;
+        line-height: 1.75rem;
+        font-weight: 600;
+      }
+    </style>
     {{- if .Dev}}
     <script type="module" src="http://localhost:5173/@vite/client"></script>
     <script type="module" src="http://localhost:5173/assets/main.ts"></script>
-    {{- else }} {{ $js := index .Manifest "assets/main.ts" "file" }} {{ $css := index .Manifest "assets/main.ts" "css"
-    }}
-    <link rel="stylesheet" href="{{ .Base }}/{{ index $css 0}}" />
+    {{- else }} {{ $js := index .Manifest "assets/main.ts" "file" }}
     <script type="module" src="{{ .Base }}/{{ $js }}"></script>
     {{- end }}
     <meta name="description" content="A log viewer for containers" />
@@ -30,20 +62,23 @@
       {{- if .Config.hosts }}
       <!-- Static boot shell: paints the page headings before the app bundle
            mounts and replaces them, keeping first render off the JavaScript
-           critical path. -->
-      <div class="flex flex-col gap-4 p-4">
+           critical path. Styled by the inline boot-shell rules so it also does
+           not wait on the full stylesheet below. -->
+      <div class="boot-shell">
         <section>
-          <div class="mb-4 flex items-center justify-between">
-            <h2 class="text-lg font-semibold">Loading hosts&hellip;</h2>
-          </div>
+          <h2>Loading hosts&hellip;</h2>
         </section>
         <section>
-          <div class="mb-4 flex items-center justify-between">
-            <h2 class="text-lg font-semibold">Loading containers&hellip;</h2>
-          </div>
+          <h2>Loading containers&hellip;</h2>
         </section>
       </div>
       {{- end }}
     </div>
+    {{- if not .Dev }} {{ $css := index .Manifest "assets/main.ts" "css" }}
+    <!-- The shared stylesheet loads after the shell markup so the shell paints
+         without waiting on a CSS round trip. It still applies before the app
+         bundle mounts. Kept outside #app so mounting does not remove it. -->
+    <link rel="stylesheet" href="{{ .Base }}/{{ index $css 0 }}" />
+    {{- end }}
   </body>
 </html>
