@@ -39,7 +39,10 @@ export default defineConfig(() => ({
         src: "./assets/pages",
       },
       dts: "./assets/typed-router.d.ts",
-      importMode: "sync", // this can't be async because it won't work with custom base
+      // Lazy-load route components so the entry bundle stays small, but keep
+      // the default route synchronous: it renders the first paint and would
+      // otherwise wait on an extra network round trip.
+      importMode: (filepath: string) => (filepath.endsWith("pages/index.vue") ? "sync" : "async"),
     }),
     VueMacros({
       plugins: {

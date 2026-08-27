@@ -3,7 +3,9 @@ package web
 import (
 	"html/template"
 	"io"
+	"mime"
 	"sort"
+	"strconv"
 	"strings"
 
 	"encoding/json"
@@ -21,10 +23,40 @@ func (h *handler) index(w http.ResponseWriter, req *http.Request) {
 	_, err := h.content.Open(path)
 	if err == nil && req.URL.Path != "" && req.URL.Path != "/" {
 		w.Header().Set("Cache-Control", "max-age=31536000, immutable")
-		fileServer.ServeHTTP(w, req)
+		if h.servePrecompressed(w, req) {
+			return
+		}
+		Brotli(fileServer).ServeHTTP(w, req)
 	} else {
-		h.executeTemplate(w, req)
+		Brotli(http.HandlerFunc(h.executeTemplate)).ServeHTTP(w, req)
 	}
+}
+
+// servePrecompressed serves a brotli sibling ("<path>.br") produced at build
+// time, so hot static assets are compressed once at maximum quality instead of
+// on every request at the encoder's default quality.
+func (h *handler) servePrecompressed(w http.ResponseWriter, req *http.Request) bool {
+	if !strings.Contains(req.Header.Get("Accept-Encoding"), "br") {
+		return false
+	}
+	file, err := h.content.Open(req.URL.Path + ".br")
+	if err != nil {
+		return false
+	}
+	defer file.Close()
+
+	contentType := mime.TypeByExtension(path.Ext(req.URL.Path))
+	if contentType == "" {
+		contentType = "application/octet-stream"
+	}
+	w.Header().Set("Content-Type", contentType)
+	w.Header().Set("Content-Encoding", "br")
+	w.Header().Add("Vary", "Accept-Encoding")
+	if info, err := file.Stat(); err == nil {
+		w.Header().Set("Content-Length", strconv.FormatInt(info.Size(), 10))
+	}
+	io.Copy(w, file)
+	return true
 }
 
 func (h *handler) executeTemplate(w http.ResponseWriter, req *http.Request) {
@@ -132,6 +164,9 @@ func (h *handler) executeTemplate(w http.ResponseWriter, req *http.Request) {
 	}
 
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	// A short private freshness window lets repeat visits skip the document
+	// round trip entirely; the SPA fetches live data over the API regardless.
+	w.Header().Set("Cache-Control", "private, max-age=60")
 	err = tmpl.Execute(w, data)
 	if err != nil {
 		log.Fatal().Err(err).Msg("Could not execute index.html")

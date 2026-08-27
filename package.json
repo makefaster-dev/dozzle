@@ -19,7 +19,7 @@
     "watch:frontend": "vite --open http://localhost:3100/",
     "watch:backend": "LIVE_FS=true DEV=true air -- --level debug --addr localhost:3100",
     "dev": "concurrently --kill-others \"npm:watch:*\"",
-    "build": "vite build",
+    "build": "vite build && node scripts/compress-assets.mjs",
     "preview": "LIVE_FS=true air -- --addr localhost:3100",
     "release": "bumpp",
     "test": "TZ=UTC vitest",
