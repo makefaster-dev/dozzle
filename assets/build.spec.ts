@@ -9,13 +9,18 @@ describe("production build", () => {
       build: { write: false },
     });
     const outputs = Array.isArray(result) ? result : [result];
+    // Route-level code splitting emits one stylesheet per chunk; the fonts
+    // live in the entry stylesheet, so find the sheet that references them.
     const stylesheet = outputs
       .flatMap((output) => ("output" in output ? output.output : []))
-      .find((item) => item.type === "asset" && item.fileName.endsWith(".css"));
+      .find(
+        (item) =>
+          item.type === "asset" && item.fileName.endsWith(".css") && String(item.source).includes("jetbrains-mono"),
+      );
 
     expect(stylesheet).toBeDefined();
     if (!stylesheet || stylesheet.type !== "asset") {
-      throw new Error("Production build did not emit a stylesheet");
+      throw new Error("Production build did not emit a stylesheet with font references");
     }
     const css = String(stylesheet.source);
     expect(css).toMatch(/url\(\.\/jetbrains-mono/);
